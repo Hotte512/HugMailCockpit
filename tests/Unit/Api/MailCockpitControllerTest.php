@@ -250,7 +250,7 @@ class MailCockpitControllerTest extends TestCase
         $mailContext = new MailContext(
             templateData: ['order' => $order],
             context: $context,
-            salesChannelId: null,
+            salesChannelId: Uuid::randomHex(),
             languageId: Uuid::randomHex(),
             recipientEmail: null,
             recipientName: null,
@@ -317,7 +317,7 @@ class MailCockpitControllerTest extends TestCase
         $mailContext = new MailContext(
             templateData: ['order' => new OrderEntity()],
             context: $context,
-            salesChannelId: null,
+            salesChannelId: Uuid::randomHex(),
             languageId: $languageId,
             recipientEmail: 'max@example.com',
             recipientName: 'Max',
@@ -368,7 +368,7 @@ class MailCockpitControllerTest extends TestCase
         $mailContext = new MailContext(
             templateData: ['order' => $order],
             context: $context,
-            salesChannelId: null,
+            salesChannelId: Uuid::randomHex(),
             languageId: Uuid::randomHex(),
             recipientEmail: null,
             recipientName: null,

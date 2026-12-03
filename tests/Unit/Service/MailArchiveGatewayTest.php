@@ -9,6 +9,7 @@ use Hug\MailCockpit\Service\MailArchiveGateway;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
@@ -101,7 +102,7 @@ class MailArchiveGatewayTest extends TestCase
             function (Criteria $criteria) use (&$capturedCriteria): EntitySearchResult {
                 $capturedCriteria = $criteria;
 
-                /** @var EntityCollection<ArrayEntity> $collection */
+                /** @var EntityCollection<Entity> $collection */
                 $collection = new EntityCollection([]);
 
                 return new EntitySearchResult('frosh_mail_archive', 42, $collection, null, $criteria, Context::createDefaultContext());
