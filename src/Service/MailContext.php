@@ -19,7 +19,7 @@ final readonly class MailContext
     public function __construct(
         public array $templateData,
         public Context $context,
-        public ?string $salesChannelId,
+        public string $salesChannelId,
         public string $languageId,
         public ?string $recipientEmail,
         public ?string $recipientName,

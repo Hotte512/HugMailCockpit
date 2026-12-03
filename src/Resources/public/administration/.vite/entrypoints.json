@@ -3,11 +3,11 @@
   "entryPoints": {
     "hug-mail-cockpit": {
       "css": [
-        "/bundles/hugmailcockpit/administration/assets/hug-mail-cockpit-D5oaVjkj.css"
+        "/bundles/hugmailcockpit/administration/assets/hug-mail-cockpit-Dogep-H4.css"
       ],
       "dynamic": [],
       "js": [
-        "/bundles/hugmailcockpit/administration/assets/hug-mail-cockpit-DKIUQgsK.js"
+        "/bundles/hugmailcockpit/administration/assets/hug-mail-cockpit-kU7desn8.js"
       ],
       "legacy": false,
       "preload": []

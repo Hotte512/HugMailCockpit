@@ -11,8 +11,8 @@ use Hug\MailCockpit\Service\HugMailSender;
 use Hug\MailCockpit\Service\MailContext;
 use Hug\MailCockpit\Service\MailContextBuilder;
 use Hug\MailCockpit\Service\MailReferenceWriter;
-use Hug\MailCockpit\Service\MediaAttachmentGuard;
 use Hug\MailCockpit\Service\SendMailCommand;
+use Hug\MailCockpit\Service\UploadedAttachmentStore;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\OrderEntity;
@@ -37,7 +37,7 @@ class HugMailSenderTest extends TestCase
 
     private AttachmentResolver&MockObject $attachmentResolver;
 
-    private MediaAttachmentGuard&MockObject $mediaAttachmentGuard;
+    private UploadedAttachmentStore&MockObject $uploadedAttachmentStore;
 
     private MailReferenceWriter&MockObject $referenceWriter;
 
@@ -54,7 +54,7 @@ class HugMailSenderTest extends TestCase
         $this->mailService = $this->createMock(AbstractMailService::class);
         $this->contextBuilder = $this->createMock(MailContextBuilder::class);
         $this->attachmentResolver = $this->createMock(AttachmentResolver::class);
-        $this->mediaAttachmentGuard = $this->createMock(MediaAttachmentGuard::class);
+        $this->uploadedAttachmentStore = $this->createMock(UploadedAttachmentStore::class);
         $this->referenceWriter = $this->createMock(MailReferenceWriter::class);
 
         $this->adminContext = new Context(new AdminApiSource(Uuid::randomHex()));
@@ -88,7 +88,7 @@ class HugMailSenderTest extends TestCase
             $this->mailService,
             $this->contextBuilder,
             $this->attachmentResolver,
-            $this->mediaAttachmentGuard,
+            $this->uploadedAttachmentStore,
             $this->referenceWriter,
             $systemConfigService,
         );
@@ -168,21 +168,23 @@ class HugMailSenderTest extends TestCase
         static::assertStringContainsString("your order\nhas & shipped.", $capturedData['contentPlain']);
     }
 
-    public function testResolvesDocumentsAndPassesUploadedMediaIds(): void
+    public function testAttachesDocumentsAndPrivateUploadsAsBinaryAttachments(): void
     {
         $documentId = Uuid::randomHex();
         $mediaId = Uuid::randomHex();
-        $binAttachments = [['content' => '%PDF', 'fileName' => 'invoice.pdf', 'mimeType' => 'application/pdf']];
+        $documentAttachments = [['content' => '%PDF', 'fileName' => 'invoice.pdf', 'mimeType' => 'application/pdf']];
+        $uploadAttachments = [['content' => 'flyer', 'fileName' => 'flyer.pdf', 'mimeType' => 'application/pdf']];
 
         $this->contextBuilder->method('buildOrderContext')->willReturn($this->mailContext);
         $this->attachmentResolver->expects(static::once())
             ->method('resolveDocuments')
             ->with([$documentId], $this->orderId, $this->mailContext->context)
-            ->willReturn($binAttachments);
-        // Uploaded media must be validated against the plugin's upload folder.
-        $this->mediaAttachmentGuard->expects(static::once())
-            ->method('assertAllowed')
-            ->with([$mediaId], $this->adminContext);
+            ->willReturn($documentAttachments);
+        // Uploads are resolved (incl. folder guard) by the attachment store.
+        $this->uploadedAttachmentStore->expects(static::once())
+            ->method('resolve')
+            ->with([$mediaId], $this->adminContext)
+            ->willReturn($uploadAttachments);
 
         $capturedData = null;
         $this->mailService->method('send')
@@ -206,8 +208,35 @@ class HugMailSenderTest extends TestCase
         $this->sender()->send($command, $this->adminContext);
 
         static::assertIsArray($capturedData);
-        static::assertSame($binAttachments, $capturedData['binAttachments']);
-        static::assertSame([$mediaId], $capturedData['mediaIds']);
+        static::assertSame([...$documentAttachments, ...$uploadAttachments], $capturedData['binAttachments']);
+        // Core's mediaIds option reads only the public filesystem — never used.
+        static::assertArrayNotHasKey('mediaIds', $capturedData);
+    }
+
+    public function testOmitsBinAttachmentsWithoutAttachments(): void
+    {
+        $this->contextBuilder->method('buildOrderContext')->willReturn($this->mailContext);
+
+        $capturedData = null;
+        $this->mailService->method('send')
+            ->willReturnCallback(function (array $data) use (&$capturedData): \Symfony\Component\Mime\Email {
+                $capturedData = $data;
+
+                return new Email();
+            });
+
+        $command = new SendMailCommand(
+            orderId: $this->orderId,
+            customerId: null,
+            recipients: ['max@example.com' => 'Max'],
+            subject: 'S',
+            contentHtml: '<p>x</p>',
+        );
+
+        $this->sender()->send($command, $this->adminContext);
+
+        static::assertIsArray($capturedData);
+        static::assertArrayNotHasKey('binAttachments', $capturedData);
     }
 
     public function testWritesReferenceAfterSuccessfulSend(): void

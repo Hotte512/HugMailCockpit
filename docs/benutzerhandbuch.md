@@ -50,7 +50,7 @@ Jede Zeile hat rechts ein Kontextmenü („…") mit drei Aktionen:
 5. **Betreff:** wird von der Vorlage vorbefüllt oder frei eingetippt.
 6. **Text schreiben:** Im Editor-Modus **„Einfach"** schreibst du wie in einem normalen Textprogramm (fett, kursiv, Listen …). Den Modus **„Twig"** gibt es nur für Nutzer mit Spezialrecht — für den Alltag brauchst du ihn nicht.
 7. **Variablen einfügen:** Rechts neben dem Editor sitzt der Variablen-Picker. Ein Klick auf einen Eintrag (z. B. die Bestellnummer) **fügt den echten Wert aus der Bestellung an der Cursorposition ein**. Mit dem Suchfeld *„Variable suchen …"* findest du schnell die passende Variable. Standardmäßig siehst du die wichtigsten Variablen mit verständlichen Namen (Bestellnummer, Gesamtbetrag, …) — der Haken „Alle Variablen anzeigen (Expertenansicht)" blendet bei Bedarf alle weiteren ein. Ist ein Feld bei dieser Bestellung leer (z. B. der externe Kundenkommentar, den nicht jeder Kunde ausfüllt), steht die Variable trotzdem in der Liste — dann ohne Wert-Vorschau. Ein Klick fügt in dem Fall einen Platzhalter ein, der beim Versand mit dem dann aktuellen Inhalt gefüllt wird.
-8. **Anhänge:** Unter „Anhänge" kannst du vorhandene Bestell-Dokumente (Rechnung, Lieferschein …) einfach ankreuzen. Über **„Datei hochladen"** hängst du eigene Dateien an — sie landen im Medien-Ordner „Mail-Cockpit Anhänge".
+8. **Anhänge:** Unter „Anhänge" kannst du vorhandene Bestell-Dokumente (Rechnung, Lieferschein …) einfach ankreuzen. Über **„Datei hochladen"** hängst du eigene Dateien an — sie landen im privaten Medien-Ordner „Mail-Cockpit Anhänge" und sind nicht öffentlich abrufbar (keine `/media/…`-URL). Hochgeladene Dateien tauchen deshalb auch nicht in der Medienverwaltung auf.
 9. **Sprache:** Das Feld „Sprache" zeigt dir, in welcher Sprache die Mail rausgeht — sie kommt aus der Bestellung bzw. dem Kunden, nicht aus deinen Admin-Einstellungen.
 10. **„Vorschau"** zeigt dir die E-Mail so, wie sie beim Kunden ankommt — inklusive Kopf- und Fußzeile (Briefpapier) deines Verkaufskanals, sofern im Shop eingerichtet.
 11. Klicke auf **„Senden"**. Bei Erfolg erscheint *„Die E-Mail wurde versendet."* — und die Mail taucht sofort in der Historie auf. Mit **„Abbrechen"** verwirfst du den Entwurf.
@@ -192,3 +192,55 @@ Alle Feature-Schalter stehen standardmäßig auf **aktiv**.
 ### Tipp: Briefpapier einrichten
 
 Damit freie E-Mails automatisch das Shop-Design (Logo, Kopf- und Fußzeile) bekommen: Unter *Einstellungen → E-Mail-Templates* eine **Kopf-/Fußzeile** (Briefpapier) anlegen und den Verkaufskanälen zuweisen. Das Mail-Cockpit nutzt das Briefpapier des Verkaufskanals automatisch — sowohl in der Vorschau als auch beim Versand.
+
+---
+
+## 7. Für Admins: Update auf 1.0.3 — Anhänge privat machen
+
+**Worum geht es?** Bis Version 1.0.2 wurden Dateien, die du im E-Mail-Fenster über „Datei hochladen" angehängt hast, im **öffentlichen** Medien-Speicher abgelegt. Wer den Link (`https://dein-shop.de/media/…`) kannte, konnte die Datei ohne Anmeldung öffnen. Ab 1.0.3 werden Anhänge **privat** gespeichert, und die bestehenden Anhänge werden beim Update in den privaten Speicher verschoben. Danach funktionieren die alten Links nicht mehr. Bereits verschickte E-Mails sind davon nicht betroffen, die Anhänge stecken dort als Datei in der Mail.
+
+### Schritt 1: Vorher (empfohlen)
+
+- **Backup** von Datenbank und `public/media` bzw. deinem Medien-Speicher (S3 o. ä.) anlegen.
+- Optional notieren, wie viele Dateien betroffen sind: In der Medienverwaltung den Ordner „Mail-Cockpit Anhänge" öffnen.
+
+### Schritt 2: Plugin aktualisieren
+
+Entweder in der Administration unter *Erweiterungen → Meine Erweiterungen → Mail-Cockpit → Aktualisieren* oder per Konsole:
+
+```bash
+bin/console plugin:refresh
+bin/console plugin:update HugMailCockpit
+bin/console cache:clear
+```
+
+Beim Update passiert automatisch:
+
+1. Der Ordner „Mail-Cockpit Anhänge" wird auf **privat** gestellt. Er verschwindet damit aus der Medienverwaltung, das ist Absicht.
+2. Jeder vorhandene Anhang wird ins private Dateisystem kopiert, als privat markiert und die öffentliche Datei samt Vorschaubildern gelöscht.
+
+### Schritt 3: Prüfen
+
+```bash
+bin/console hug-mail-cockpit:attachments:migrate --dry-run
+```
+
+- **„All Mail-Cockpit attachments are private."** → fertig.
+- Erscheint eine **Tabelle** mit Dateien, sind diese noch öffentlich. Weiter mit Schritt 4.
+
+Zusätzlich stichprobenartig: Eine alte Anhang-URL (z. B. aus einem Browser-Verlauf oder dem Mail-Archiv) aufrufen. Sie muss jetzt **404** liefern. Achtung bei CDN/Reverse-Proxy: Dort kann die Datei noch zwischengespeichert sein, ggf. den Cache für `/media/` leeren.
+
+### Schritt 4: Migration manuell starten (bei Bedarf)
+
+```bash
+bin/console hug-mail-cockpit:attachments:migrate
+```
+
+Der Befehl ist gefahrlos wiederholbar. Er meldet, wie viele Dateien verschoben wurden. Bleiben Dateien öffentlich, listet er deren Media-IDs auf und endet mit Fehlercode 1.
+
+**Häufigste Ursache:** Die Dateiendung ist für private Medien nicht erlaubt (Shopware-Einstellung `shopware.filesystem.private_allowed_extensions`). Lösung: Endung dort ergänzen und Befehl erneut ausführen, **oder** die betroffenen Dateien löschen, wenn sie nicht mehr gebraucht werden (die Mails sind ja bereits verschickt).
+
+### Schritt 5: Rollen neu speichern (optional)
+
+Die Rolle „Freie E-Mails senden" braucht keine Medien-Rechte mehr. Bestehende Rollen behalten die alten Rechte (`media:read`, `media:create`, `media_folder:read`), bis sie einmal unter *Einstellungen → Benutzer & Rechte → Rollen* geöffnet und **gespeichert** werden. Wer diese Rechte nicht anderweitig benötigt, sollte das tun.
+

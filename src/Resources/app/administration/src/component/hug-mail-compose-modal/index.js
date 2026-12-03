@@ -85,7 +85,7 @@ const hugMailComposeModal = {
             documents: [],
             selectedDocumentIds: [...this.preselectedDocumentIds],
             uploadedMedia: [],
-            uploadTag: 'hug-mail-cockpit-attachment',
+            isUploading: false,
             snippetPickerKey: 0,
             saveSnippetDialogOpen: false,
             saveSnippetName: '',
@@ -218,16 +218,35 @@ const hugMailComposeModal = {
             }
         },
 
-        onUploadFinished({ targetId }) {
-            this.repositoryFactory
-                .create('media')
-                .get(targetId, Shopware.Context.api)
-                .then((media) => {
-                    this.uploadedMedia.push({
-                        id: targetId,
-                        fileName: media ? `${media.fileName}.${media.fileExtension}` : targetId,
-                    });
-                });
+        openFileDialog() {
+            this.$refs.fileInput?.click();
+        },
+
+        /**
+         * Uploads via the cockpit endpoint (private media) instead of the
+         * generic media upload, which would store the file publicly.
+         */
+        async onFilesSelected(event) {
+            const files = Array.from(event.target.files ?? []);
+            // Reset so selecting the same file again triggers a new change event.
+            event.target.value = '';
+
+            if (files.length === 0) {
+                return;
+            }
+
+            this.isUploading = true;
+
+            try {
+                for (const file of files) {
+                    const attachment = await this.hugMailCockpitApiService.uploadAttachment(file);
+                    this.uploadedMedia.push({ id: attachment.id, fileName: attachment.fileName });
+                }
+            } catch (error) {
+                this.showApiError(error);
+            } finally {
+                this.isUploading = false;
+            }
         },
 
         async onTemplateSelected(mailTemplateId) {

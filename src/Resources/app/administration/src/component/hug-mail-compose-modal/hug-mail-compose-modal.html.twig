@@ -120,18 +120,23 @@
                     </div>
 
                     <div class="hug-mail-compose-modal__upload">
-                        <sw-media-upload-v2
-                            :upload-tag="uploadTag"
-                            :allow-multi-select="true"
-                            variant="compact"
-                            default-folder="hug_mail_reference"
-                            :label="$tc('hug-mail-cockpit.composeModal.uploadLabel')"
-                        />
-                        <sw-upload-listener
-                            :upload-tag="uploadTag"
-                            auto-upload
-                            @media-upload-finish="onUploadFinished"
-                        />
+                        <input
+                            ref="fileInput"
+                            class="hug-mail-compose-modal__file-input"
+                            type="file"
+                            multiple
+                            @change="onFilesSelected"
+                        >
+                        <mt-button
+                            class="hug-mail-compose-modal__upload-button"
+                            variant="secondary"
+                            size="small"
+                            :is-loading="isUploading"
+                            :disabled="isUploading"
+                            @click="openFileDialog"
+                        >
+                            {{ $tc('hug-mail-cockpit.composeModal.uploadLabel') }}
+                        </mt-button>
                         <ul v-if="uploadedMedia.length > 0" class="hug-mail-compose-modal__uploads">
                             <li v-for="media in uploadedMedia" :key="media.id">
                                 📎 {{ media.fileName }}
