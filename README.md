@@ -41,6 +41,21 @@ bin/console cache:clear
 
 Bei der Installation wird die Tabelle `hug_mail_reference` (Audit-Trail) und der private Media-Ordner „Mail-Cockpit Anhänge" angelegt. Hochgeladene Anhänge liegen im privaten Dateisystem und haben keine öffentliche URL. Die Deinstallation räumt beides wieder auf (außer bei „Daten behalten").
 
+## Update auf 1.0.3: Anhänge privat machen
+
+Bis 1.0.2 lagen hochgeladene Anhänge im **öffentlichen** Media-Dateisystem und waren über ihre `/media/…`-URL ohne Login abrufbar. Ab 1.0.3 sind sie privat. Bestehende Anhänge werden beim Update **automatisch** verschoben:
+
+```bash
+bin/console plugin:refresh
+bin/console plugin:update HugMailCockpit
+bin/console cache:clear
+
+# prüfen: es dürfen keine öffentlichen Anhänge mehr übrig sein
+bin/console hug-mail-cockpit:attachments:migrate --dry-run
+```
+
+Die Migration lässt sich jederzeit gefahrlos erneut starten (`bin/console hug-mail-cockpit:attachments:migrate`). Schritt-für-Schritt-Anleitung, Prüfung und Fehlerbehebung: [Benutzerhandbuch, Abschnitt 7](docs/benutzerhandbuch.md#7-für-admins-update-auf-103--anhänge-privat-machen).
+
 ## Konfiguration
 
 Unter *Erweiterungen → Meine Erweiterungen → Mail-Cockpit → Konfiguration*:

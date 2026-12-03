@@ -192,3 +192,55 @@ Alle Feature-Schalter stehen standardmäßig auf **aktiv**.
 ### Tipp: Briefpapier einrichten
 
 Damit freie E-Mails automatisch das Shop-Design (Logo, Kopf- und Fußzeile) bekommen: Unter *Einstellungen → E-Mail-Templates* eine **Kopf-/Fußzeile** (Briefpapier) anlegen und den Verkaufskanälen zuweisen. Das Mail-Cockpit nutzt das Briefpapier des Verkaufskanals automatisch — sowohl in der Vorschau als auch beim Versand.
+
+---
+
+## 7. Für Admins: Update auf 1.0.3 — Anhänge privat machen
+
+**Worum geht es?** Bis Version 1.0.2 wurden Dateien, die du im E-Mail-Fenster über „Datei hochladen" angehängt hast, im **öffentlichen** Medien-Speicher abgelegt. Wer den Link (`https://dein-shop.de/media/…`) kannte, konnte die Datei ohne Anmeldung öffnen. Ab 1.0.3 werden Anhänge **privat** gespeichert, und die bestehenden Anhänge werden beim Update in den privaten Speicher verschoben. Danach funktionieren die alten Links nicht mehr. Bereits verschickte E-Mails sind davon nicht betroffen, die Anhänge stecken dort als Datei in der Mail.
+
+### Schritt 1: Vorher (empfohlen)
+
+- **Backup** von Datenbank und `public/media` bzw. deinem Medien-Speicher (S3 o. ä.) anlegen.
+- Optional notieren, wie viele Dateien betroffen sind: In der Medienverwaltung den Ordner „Mail-Cockpit Anhänge" öffnen.
+
+### Schritt 2: Plugin aktualisieren
+
+Entweder in der Administration unter *Erweiterungen → Meine Erweiterungen → Mail-Cockpit → Aktualisieren* oder per Konsole:
+
+```bash
+bin/console plugin:refresh
+bin/console plugin:update HugMailCockpit
+bin/console cache:clear
+```
+
+Beim Update passiert automatisch:
+
+1. Der Ordner „Mail-Cockpit Anhänge" wird auf **privat** gestellt. Er verschwindet damit aus der Medienverwaltung, das ist Absicht.
+2. Jeder vorhandene Anhang wird ins private Dateisystem kopiert, als privat markiert und die öffentliche Datei samt Vorschaubildern gelöscht.
+
+### Schritt 3: Prüfen
+
+```bash
+bin/console hug-mail-cockpit:attachments:migrate --dry-run
+```
+
+- **„All Mail-Cockpit attachments are private."** → fertig.
+- Erscheint eine **Tabelle** mit Dateien, sind diese noch öffentlich. Weiter mit Schritt 4.
+
+Zusätzlich stichprobenartig: Eine alte Anhang-URL (z. B. aus einem Browser-Verlauf oder dem Mail-Archiv) aufrufen. Sie muss jetzt **404** liefern. Achtung bei CDN/Reverse-Proxy: Dort kann die Datei noch zwischengespeichert sein, ggf. den Cache für `/media/` leeren.
+
+### Schritt 4: Migration manuell starten (bei Bedarf)
+
+```bash
+bin/console hug-mail-cockpit:attachments:migrate
+```
+
+Der Befehl ist gefahrlos wiederholbar. Er meldet, wie viele Dateien verschoben wurden. Bleiben Dateien öffentlich, listet er deren Media-IDs auf und endet mit Fehlercode 1.
+
+**Häufigste Ursache:** Die Dateiendung ist für private Medien nicht erlaubt (Shopware-Einstellung `shopware.filesystem.private_allowed_extensions`). Lösung: Endung dort ergänzen und Befehl erneut ausführen, **oder** die betroffenen Dateien löschen, wenn sie nicht mehr gebraucht werden (die Mails sind ja bereits verschickt).
+
+### Schritt 5: Rollen neu speichern (optional)
+
+Die Rolle „Freie E-Mails senden" braucht keine Medien-Rechte mehr. Bestehende Rollen behalten die alten Rechte (`media:read`, `media:create`, `media_folder:read`), bis sie einmal unter *Einstellungen → Benutzer & Rechte → Rollen* geöffnet und **gespeichert** werden. Wer diese Rechte nicht anderweitig benötigt, sollte das tun.
+

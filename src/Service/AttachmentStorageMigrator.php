@@ -23,7 +23,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
  * private filesystem. Idempotent — runs on every install/update.
  *
  * Wired by hand in the plugin lifecycle (only public core services), because
- * the plugin's own container services are not reliably available there.
+ * the plugin's own container services are not reliably available there. Also
+ * registered as service for the `hug-mail-cockpit:attachments:migrate` command.
  */
 class AttachmentStorageMigrator
 {
@@ -57,15 +58,10 @@ class AttachmentStorageMigrator
 
             $this->markFolderPrivate($folder, $systemContext);
 
-            $criteria = new Criteria();
-            $criteria->addFilter(new EqualsFilter('mediaFolderId', $folder->getId()));
-            $criteria->addFilter(new EqualsFilter('private', false));
-            $criteria->addAssociation('thumbnails');
-
             $moved = 0;
             $failed = [];
 
-            foreach ($this->mediaRepository->search($criteria, $systemContext)->getEntities() as $media) {
+            foreach ($this->loadPublicAttachments($folder, $systemContext) as $media) {
                 try {
                     $this->moveToPrivateStorage($media, $systemContext);
                     ++$moved;
@@ -78,6 +74,44 @@ class AttachmentStorageMigrator
 
             return ['moved' => $moved, 'failed' => $failed];
         });
+    }
+
+    /**
+     * Read-only: attachments that are still on the public filesystem.
+     *
+     * @return list<array{id: string, fileName: string, path: string}>
+     */
+    public function findPublicAttachments(Context $context): array
+    {
+        return $context->scope(Context::SYSTEM_SCOPE, function (Context $systemContext): array {
+            $folder = $this->loadAttachmentFolder($systemContext);
+
+            if ($folder === null) {
+                return [];
+            }
+
+            $result = [];
+
+            foreach ($this->loadPublicAttachments($folder, $systemContext) as $media) {
+                $result[] = [
+                    'id' => $media->getId(),
+                    'fileName' => trim(($media->getFileName() ?? '') . '.' . ($media->getFileExtension() ?? ''), '.'),
+                    'path' => $media->getPath(),
+                ];
+            }
+
+            return $result;
+        });
+    }
+
+    private function loadPublicAttachments(MediaFolderEntity $folder, Context $context): MediaCollection
+    {
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsFilter('mediaFolderId', $folder->getId()));
+        $criteria->addFilter(new EqualsFilter('private', false));
+        $criteria->addAssociation('thumbnails');
+
+        return $this->mediaRepository->search($criteria, $context)->getEntities();
     }
 
     private function loadAttachmentFolder(Context $context): ?MediaFolderEntity

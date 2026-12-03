@@ -13,6 +13,10 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); Ve
 ### Sicherheit
 - **Hochgeladene Anhänge werden privat gespeichert:** Dateien aus „Datei hochladen" landeten bisher im öffentlichen Media-Dateisystem und waren über ihre URL für jeden abrufbar, der den Link kannte. Der Ordner „Mail-Cockpit Anhänge" ist jetzt privat, Uploads gehen über eine eigene Cockpit-Route ins private Dateisystem und werden beim Versand direkt als Datei angehängt.
 - **Bestehende Uploads werden beim Update verschoben:** Das Plugin-Update verschiebt bereits hochgeladene Anhänge ins private Dateisystem und entfernt die öffentliche Datei samt Vorschaubildern. Die alten `/media/…`-Links funktionieren danach nicht mehr.
+
+### Hinzugefügt
+- Konsolenbefehl `hug-mail-cockpit:attachments:migrate`: startet die Anhang-Migration manuell (gefahrlos wiederholbar) und meldet Dateien, die öffentlich geblieben sind. Mit `--dry-run` listet er nur die noch öffentlichen Anhänge auf.
+- Update-Anleitung im README und im Benutzerhandbuch (Abschnitt 7): Ablauf, Prüfung, Fehlerbehebung.
 - **Weniger Medien-Rechte für „Freie E-Mails senden":** Die Rolle braucht `media:read`, `media:create` und `media_folder:read` nicht mehr und bringt sie nicht mehr mit. Bestehende Rollen behalten die Rechte, bis sie neu gespeichert werden.
 
 ### Geändert

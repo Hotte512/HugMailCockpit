@@ -233,4 +233,20 @@ class AttachmentStorageMigratorTest extends TestCase
 
         static::assertSame(['moved' => 0, 'failed' => []], $this->migrator()->migrate($this->context));
     }
+
+    public function testFindPublicAttachmentsListsWithoutChangingAnything(): void
+    {
+        $this->givenFolder($this->folder());
+        $media = $this->publicMedia('media/ab/cd/vertrag.pdf');
+        $this->givenPublicMedia([$media]);
+
+        $this->configurationRepository->expects(static::never())->method('update');
+        $this->mediaRepository->expects(static::never())->method('update');
+
+        static::assertSame(
+            [['id' => $media->getId(), 'fileName' => 'vertrag.pdf', 'path' => 'media/ab/cd/vertrag.pdf']],
+            $this->migrator()->findPublicAttachments($this->context),
+        );
+        static::assertTrue($this->publicFilesystem->fileExists('media/ab/cd/vertrag.pdf'));
+    }
 }

@@ -41,6 +41,20 @@
             <argument type="service" id="Hug\MailCockpit\Service\MediaAttachmentGuard"/>
         </service>
 
+        <service id="Hug\MailCockpit\Service\AttachmentStorageMigrator">
+            <argument type="service" id="media.repository"/>
+            <argument type="service" id="media_thumbnail.repository"/>
+            <argument type="service" id="media_folder.repository"/>
+            <argument type="service" id="media_folder_configuration.repository"/>
+            <argument type="service" id="shopware.filesystem.public"/>
+            <argument type="service" id="shopware.filesystem.private"/>
+        </service>
+
+        <service id="Hug\MailCockpit\Command\MigrateAttachmentsCommand">
+            <argument type="service" id="Hug\MailCockpit\Service\AttachmentStorageMigrator"/>
+            <tag name="console.command"/>
+        </service>
+
         <service id="Hug\MailCockpit\Service\TemplatePreviewRenderer">
             <argument type="service" id="Shopware\Core\Framework\Adapter\Twig\StringTemplateRenderer"/>
         </service>
