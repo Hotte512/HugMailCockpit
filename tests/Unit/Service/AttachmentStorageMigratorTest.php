@@ -11,6 +11,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Aggregate\MediaFolder\MediaFolderCollection;
 use Shopware\Core\Content\Media\Aggregate\MediaFolder\MediaFolderEntity;
+use Shopware\Core\Content\Media\Aggregate\MediaFolderConfiguration\MediaFolderConfigurationCollection;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailCollection;
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnail\MediaThumbnailEntity;
 use Shopware\Core\Content\Media\MediaCollection;
@@ -40,6 +41,9 @@ class AttachmentStorageMigratorTest extends TestCase
      */
     private EntityRepository&MockObject $folderRepository;
 
+    /**
+     * @var EntityRepository<MediaFolderConfigurationCollection>&MockObject
+     */
     private EntityRepository&MockObject $configurationRepository;
 
     private Filesystem $publicFilesystem;
