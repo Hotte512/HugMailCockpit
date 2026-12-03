@@ -17,6 +17,7 @@ use Hug\MailCockpit\Service\PreviewResult;
 use Hug\MailCockpit\Service\SendMailCommand;
 use Hug\MailCockpit\Service\TemplatePreviewRenderer;
 use Hug\MailCockpit\Service\TwigContentPolicy;
+use Hug\MailCockpit\Service\UploadedAttachmentStore;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\OrderEntity;
@@ -24,6 +25,7 @@ use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 
 class MailCockpitControllerTest extends TestCase
@@ -40,6 +42,8 @@ class MailCockpitControllerTest extends TestCase
 
     private MailLetterheadLoader&MockObject $letterheadLoader;
 
+    private UploadedAttachmentStore&MockObject $attachmentStore;
+
     private MailCockpitController $controller;
 
     private string $orderId;
@@ -52,6 +56,7 @@ class MailCockpitControllerTest extends TestCase
         $this->archiveGateway = $this->createMock(MailArchiveGateway::class);
         $this->templateGateway = $this->createMock(MailTemplateGateway::class);
         $this->letterheadLoader = $this->createMock(MailLetterheadLoader::class);
+        $this->attachmentStore = $this->createMock(UploadedAttachmentStore::class);
 
         $this->controller = new MailCockpitController(
             $this->sender,
@@ -61,6 +66,7 @@ class MailCockpitControllerTest extends TestCase
             $this->archiveGateway,
             $this->templateGateway,
             $this->letterheadLoader,
+            $this->attachmentStore,
         );
 
         $this->orderId = Uuid::randomHex();
@@ -512,5 +518,52 @@ class MailCockpitControllerTest extends TestCase
             new Request(['orderId' => $this->orderId]),
             $this->contextWithPrivileges(['hug_mail_cockpit.viewer']),
         );
+    }
+
+    private function uploadRequest(string $content, string $clientName): Request
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'hug-upload-');
+        file_put_contents($path, $content);
+
+        // test mode: skips the is_uploaded_file() check
+        $file = new UploadedFile($path, $clientName, 'application/pdf', null, true);
+
+        return new Request(files: ['file' => $file]);
+    }
+
+    public function testUploadAttachmentStoresFileAsPrivateAttachment(): void
+    {
+        $context = $this->contextWithPrivileges(['hug_mail_cockpit.free_sender']);
+
+        $this->attachmentStore->expects(static::once())
+            ->method('store')
+            ->with('%PDF-1.4 test', 'Vertrag.pdf', static::isType('string'), $context)
+            ->willReturn(['id' => 'media-1', 'fileName' => 'Vertrag.pdf']);
+
+        $response = $this->controller->uploadAttachment($this->uploadRequest('%PDF-1.4 test', 'Vertrag.pdf'), $context);
+
+        static::assertSame(['id' => 'media-1', 'fileName' => 'Vertrag.pdf'], json_decode((string) $response->getContent(), true));
+    }
+
+    public function testUploadAttachmentRequiresSenderPrivilege(): void
+    {
+        $context = $this->contextWithPrivileges(['hug_mail_cockpit.viewer']);
+
+        $this->attachmentStore->expects(static::never())->method('store');
+
+        $this->expectException(MissingPrivilegeException::class);
+
+        $this->controller->uploadAttachment($this->uploadRequest('x', 'a.pdf'), $context);
+    }
+
+    public function testUploadAttachmentRejectsMissingFile(): void
+    {
+        $context = $this->contextWithPrivileges(['hug_mail_cockpit.sender']);
+
+        $this->attachmentStore->expects(static::never())->method('store');
+
+        $this->expectException(MailCockpitException::class);
+
+        $this->controller->uploadAttachment(new Request(), $context);
     }
 }

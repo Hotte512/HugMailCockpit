@@ -49,6 +49,22 @@ export default class HugMailCockpitApiService extends ApiService {
             .then(ApiService.handleResponse);
     }
 
+    /**
+     * Uploads a compose-modal attachment. The backend stores it as private
+     * media (no public URL) and returns { id, fileName }.
+     */
+    uploadAttachment(file) {
+        const formData = new FormData();
+        formData.append('file', file);
+
+        return this.httpClient
+            .post(`_action/${this.getApiBasePath()}/attachment`, formData, {
+                // Override the JSON default so axios sends multipart with boundary.
+                headers: { ...this.getBasicHeaders(), 'Content-Type': 'multipart/form-data' },
+            })
+            .then(ApiService.handleResponse);
+    }
+
     getHistory({ orderId = null, customerId = null }) {
         return this.httpClient
             .get(`_action/${this.getApiBasePath()}/history`, {

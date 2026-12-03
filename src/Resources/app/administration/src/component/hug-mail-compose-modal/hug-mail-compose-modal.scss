@@ -54,6 +54,10 @@
         font-size: 13px;
     }
 
+    &__file-input {
+        display: none;
+    }
+
     &__uploads {
         list-style: none;
         margin: 4px 0 0;

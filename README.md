@@ -39,7 +39,7 @@ bin/console plugin:install --activate HugMailCockpit
 bin/console cache:clear
 ```
 
-Bei der Installation wird die Tabelle `hug_mail_reference` (Audit-Trail) und der Media-Ordner „Mail-Cockpit Anhänge" angelegt. Die Deinstallation räumt beides wieder auf (außer bei „Daten behalten").
+Bei der Installation wird die Tabelle `hug_mail_reference` (Audit-Trail) und der private Media-Ordner „Mail-Cockpit Anhänge" angelegt. Hochgeladene Anhänge liegen im privaten Dateisystem und haben keine öffentliche URL. Die Deinstallation räumt beides wieder auf (außer bei „Daten behalten").
 
 ## Konfiguration
 

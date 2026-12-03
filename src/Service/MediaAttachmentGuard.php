@@ -14,14 +14,18 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 
 /**
  * Ensures uploaded-media attachments are confined to the plugin's own upload
- * folder (konzept.md §6). Core's MailService loads media by id under the system
- * scope, enforcing no ownership — without this guard any sender could attach an
+ * folder (konzept.md §6). Attachment files are loaded under the system scope,
+ * which enforces no ownership — without this guard any sender could attach an
  * arbitrary media id (private folders, other customers' uploads) and exfiltrate
  * it to any recipient.
+ *
+ * The attachment folder itself is private, and the core hides private media and
+ * folders from every non-system scope. Both lookups therefore run in the system
+ * scope; who may attach at all is decided by the cockpit privileges upstream.
  */
 class MediaAttachmentGuard
 {
-    private const ATTACHMENT_FOLDER_ENTITY = 'hug_mail_reference';
+    public const ATTACHMENT_FOLDER_ENTITY = 'hug_mail_reference';
 
     /**
      * @param EntityRepository<MediaCollection> $mediaRepository
@@ -42,31 +46,36 @@ class MediaAttachmentGuard
             return;
         }
 
-        $folderId = $this->resolveAttachmentFolderId($context);
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $systemContext) use ($mediaIds): void {
+            $folderId = $this->getAttachmentFolderId($systemContext);
 
-        if ($folderId === null) {
-            // No plugin folder → nothing is a legitimate cockpit upload.
-            throw MailCockpitException::mediaAttachmentNotAllowed($mediaIds[0]);
-        }
-
-        $criteria = new Criteria($mediaIds);
-        $criteria->addFilter(new EqualsFilter('mediaFolderId', $folderId));
-
-        $allowedIds = $this->mediaRepository->searchIds($criteria, $context)->getIds();
-
-        foreach ($mediaIds as $mediaId) {
-            if (!\in_array($mediaId, $allowedIds, true)) {
-                throw MailCockpitException::mediaAttachmentNotAllowed($mediaId);
+            if ($folderId === null) {
+                // No plugin folder → nothing is a legitimate cockpit upload.
+                throw MailCockpitException::mediaAttachmentNotAllowed($mediaIds[0]);
             }
-        }
+
+            $criteria = new Criteria($mediaIds);
+            $criteria->addFilter(new EqualsFilter('mediaFolderId', $folderId));
+
+            $allowedIds = $this->mediaRepository->searchIds($criteria, $systemContext)->getIds();
+
+            foreach ($mediaIds as $mediaId) {
+                if (!\in_array($mediaId, $allowedIds, true)) {
+                    throw MailCockpitException::mediaAttachmentNotAllowed($mediaId);
+                }
+            }
+        });
     }
 
-    private function resolveAttachmentFolderId(Context $context): ?string
+    public function getAttachmentFolderId(Context $context): ?string
     {
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsFilter('defaultFolder.entity', self::ATTACHMENT_FOLDER_ENTITY));
 
-        $ids = $this->mediaFolderRepository->searchIds($criteria, $context)->getIds();
+        $ids = $context->scope(
+            Context::SYSTEM_SCOPE,
+            fn (Context $systemContext): array => $this->mediaFolderRepository->searchIds($criteria, $systemContext)->getIds(),
+        );
 
         $folderId = $ids[0] ?? null;
 

@@ -24,6 +24,10 @@ function createWrapper({ acl = { can: () => true }, apiOverrides = {}, props = {
         }),
         preview: jest.fn().mockResolvedValue({ subject: 'S', contentHtml: '<p>x</p>', errors: [] }),
         send: jest.fn().mockResolvedValue(null),
+        uploadAttachment: jest.fn().mockImplementation((file) => Promise.resolve({
+            id: `media-${file.name}`,
+            fileName: file.name,
+        })),
         ...apiOverrides,
     };
 
@@ -75,8 +79,6 @@ function createWrapper({ acl = { can: () => true }, apiOverrides = {}, props = {
                 'sw-code-editor': true,
                 'sw-loader': true,
                 'sw-entity-single-select': true,
-                'sw-media-upload-v2': true,
-                'sw-upload-listener': true,
                 'hug-mail-variable-picker': true,
             },
         },
@@ -243,5 +245,43 @@ describe('hug-mail-compose-modal', () => {
         await wrapper.vm.$nextTick();
 
         expect(wrapper.find('.mt-banner-stub').exists()).toBe(true);
+    });
+
+    it('uploads selected files through the cockpit endpoint (private storage)', async () => {
+        const { wrapper, apiService } = createWrapper();
+        await flushPromises();
+
+        const files = [new File(['a'], 'Vertrag.pdf'), new File(['b'], 'Foto.jpg')];
+        const event = { target: { files, value: 'C:\\fakepath\\Vertrag.pdf' } };
+
+        await wrapper.vm.onFilesSelected(event);
+
+        expect(apiService.uploadAttachment).toHaveBeenCalledTimes(2);
+        expect(apiService.uploadAttachment).toHaveBeenNthCalledWith(1, files[0]);
+        expect(wrapper.vm.uploadedMedia).toEqual([
+            { id: 'media-Vertrag.pdf', fileName: 'Vertrag.pdf' },
+            { id: 'media-Foto.jpg', fileName: 'Foto.jpg' },
+        ]);
+        // Reset so the same file can be picked again.
+        expect(event.target.value).toBe('');
+        expect(wrapper.vm.isUploading).toBe(false);
+    });
+
+    it('shows an error and keeps the list unchanged when an upload fails', async () => {
+        const { wrapper } = createWrapper({
+            apiOverrides: {
+                uploadAttachment: jest.fn().mockRejectedValue({
+                    response: { data: { errors: [{ detail: 'File extension not allowed' }] } },
+                }),
+            },
+        });
+        await flushPromises();
+        wrapper.vm.createNotificationError = jest.fn();
+
+        await wrapper.vm.onFilesSelected({ target: { files: [new File(['x'], 'a.exe')], value: '' } });
+
+        expect(wrapper.vm.uploadedMedia).toEqual([]);
+        expect(wrapper.vm.createNotificationError).toHaveBeenCalledWith({ message: 'File extension not allowed' });
+        expect(wrapper.vm.isUploading).toBe(false);
     });
 });

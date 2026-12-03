@@ -6,6 +6,18 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); Ve
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-03
+
+> **Update empfohlen.** Datei-Anhänge aus dem E-Mail-Fenster waren in 1.0.0–1.0.2 ohne Login über ihre `/media/…`-URL abrufbar.
+
+### Sicherheit
+- **Hochgeladene Anhänge werden privat gespeichert:** Dateien aus „Datei hochladen" landeten bisher im öffentlichen Media-Dateisystem und waren über ihre URL für jeden abrufbar, der den Link kannte. Der Ordner „Mail-Cockpit Anhänge" ist jetzt privat, Uploads gehen über eine eigene Cockpit-Route ins private Dateisystem und werden beim Versand direkt als Datei angehängt.
+- **Bestehende Uploads werden beim Update verschoben:** Das Plugin-Update verschiebt bereits hochgeladene Anhänge ins private Dateisystem und entfernt die öffentliche Datei samt Vorschaubildern. Die alten `/media/…`-Links funktionieren danach nicht mehr.
+- **Weniger Medien-Rechte für „Freie E-Mails senden":** Die Rolle braucht `media:read`, `media:create` und `media_folder:read` nicht mehr und bringt sie nicht mehr mit. Bestehende Rollen behalten die Rechte, bis sie neu gespeichert werden.
+
+### Geändert
+- Der Anhang erhält beim Empfänger den ursprünglichen Dateinamen. Gespeichert wird die Datei intern unter ihrer Media-ID, damit gleichnamige Uploads nicht mehr kollidieren.
+
 ## [1.0.2] - 2026-08-01
 
 > **Update empfohlen.** Diese Version schließt eine Lücke, über die interne Bestell- und Kundendaten in Kundenmails geraten konnten. Betroffen sind 1.0.0 und 1.0.1.

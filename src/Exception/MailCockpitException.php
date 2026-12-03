@@ -23,6 +23,8 @@ class MailCockpitException extends HttpException
     final public const DOCUMENTS_REQUIRE_ORDER = 'HUG_MAIL_COCKPIT__DOCUMENTS_REQUIRE_ORDER';
     final public const MEDIA_ATTACHMENT_NOT_ALLOWED = 'HUG_MAIL_COCKPIT__MEDIA_ATTACHMENT_NOT_ALLOWED';
     final public const BLOCKED_VARIABLE = 'HUG_MAIL_COCKPIT__BLOCKED_VARIABLE';
+    final public const INVALID_ATTACHMENT_UPLOAD = 'HUG_MAIL_COCKPIT__INVALID_ATTACHMENT_UPLOAD';
+    final public const ATTACHMENT_FOLDER_MISSING = 'HUG_MAIL_COCKPIT__ATTACHMENT_FOLDER_MISSING';
 
     public static function orderNotFound(string $orderId): self
     {
@@ -136,6 +138,25 @@ class MailCockpitException extends HttpException
             self::MEDIA_ATTACHMENT_NOT_ALLOWED,
             'Media "{{ mediaId }}" is not an allowed mail attachment. Only files uploaded to the Mail-Cockpit attachment folder may be attached.',
             ['mediaId' => $mediaId],
+        );
+    }
+
+    public static function invalidAttachmentUpload(string $reason): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_ATTACHMENT_UPLOAD,
+            'The uploaded attachment is invalid: {{ reason }}',
+            ['reason' => $reason],
+        );
+    }
+
+    public static function attachmentFolderMissing(): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::ATTACHMENT_FOLDER_MISSING,
+            'The Mail-Cockpit attachment folder does not exist. Reinstall or update the plugin to recreate it.',
         );
     }
 

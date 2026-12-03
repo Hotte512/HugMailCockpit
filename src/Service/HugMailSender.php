@@ -19,7 +19,7 @@ class HugMailSender
         private readonly AbstractMailService $mailService,
         private readonly MailContextBuilder $contextBuilder,
         private readonly AttachmentResolver $attachmentResolver,
-        private readonly MediaAttachmentGuard $mediaAttachmentGuard,
+        private readonly UploadedAttachmentStore $uploadedAttachmentStore,
         private readonly MailReferenceWriter $referenceWriter,
         private readonly SystemConfigService $systemConfigService,
     ) {
@@ -46,19 +46,19 @@ class HugMailSender
             ),
         ];
 
-        if ($command->documentIds !== []) {
-            $data['binAttachments'] = $this->attachmentResolver->resolveDocuments(
+        // Documents and uploads both go out as binary attachments: uploads are
+        // private media, which core's `mediaIds` option cannot read.
+        $binAttachments = [
+            ...$this->attachmentResolver->resolveDocuments(
                 $command->documentIds,
                 $command->orderId,
                 $mailContext->context,
-            );
-        }
+            ),
+            ...$this->uploadedAttachmentStore->resolve($command->mediaIds, $context),
+        ];
 
-        if ($command->mediaIds !== []) {
-            // Only files from the plugin's own upload folder may be attached —
-            // otherwise arbitrary media could be exfiltrated (loaded system-scoped).
-            $this->mediaAttachmentGuard->assertAllowed($command->mediaIds, $context);
-            $data['mediaIds'] = $command->mediaIds;
+        if ($binAttachments !== []) {
+            $data['binAttachments'] = $binAttachments;
         }
 
         if ($command->cc !== []) {

@@ -15,8 +15,10 @@ use Hug\MailCockpit\Service\MailTemplateGateway;
 use Hug\MailCockpit\Service\SendMailCommand;
 use Hug\MailCockpit\Service\TemplatePreviewRenderer;
 use Hug\MailCockpit\Service\TwigContentPolicy;
+use Hug\MailCockpit\Service\UploadedAttachmentStore;
 use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Context;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -46,6 +48,7 @@ class MailCockpitController
         private readonly MailArchiveGateway $mailArchiveGateway,
         private readonly MailTemplateGateway $mailTemplateGateway,
         private readonly MailLetterheadLoader $letterheadLoader,
+        private readonly UploadedAttachmentStore $uploadedAttachmentStore,
     ) {
     }
 
@@ -97,6 +100,43 @@ class MailCockpitController
         $this->mailSender->send($command, $context);
 
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
+    }
+
+    /**
+     * Stores a compose-modal upload as private media (never publicly
+     * reachable). Replaces the generic media upload, which would place the
+     * file on the public filesystem.
+     */
+    #[Route(
+        path: '/api/_action/hug-mail-cockpit/attachment',
+        name: 'api.action.hug-mail-cockpit.attachment',
+        defaults: ['auth_required' => true],
+        methods: ['POST'],
+    )]
+    public function uploadAttachment(Request $request, Context $context): JsonResponse
+    {
+        $this->ensureAnyPrivilege($context, [self::PRIVILEGE_FREE_SENDER, self::PRIVILEGE_SENDER]);
+
+        $file = $request->files->get('file');
+
+        if (!$file instanceof UploadedFile || !$file->isValid()) {
+            throw MailCockpitException::invalidPayload('file');
+        }
+
+        $content = file_get_contents($file->getPathname());
+
+        if ($content === false) {
+            throw MailCockpitException::invalidPayload('file');
+        }
+
+        $attachment = $this->uploadedAttachmentStore->store(
+            $content,
+            $file->getClientOriginalName(),
+            $file->getMimeType(),
+            $context,
+        );
+
+        return new JsonResponse($attachment);
     }
 
     #[Route(

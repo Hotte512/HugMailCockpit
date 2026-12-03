@@ -35,6 +35,12 @@
             <argument type="service" id="media_folder.repository"/>
         </service>
 
+        <service id="Hug\MailCockpit\Service\UploadedAttachmentStore">
+            <argument type="service" id="Shopware\Core\Content\Media\MediaService"/>
+            <argument type="service" id="media.repository"/>
+            <argument type="service" id="Hug\MailCockpit\Service\MediaAttachmentGuard"/>
+        </service>
+
         <service id="Hug\MailCockpit\Service\TemplatePreviewRenderer">
             <argument type="service" id="Shopware\Core\Framework\Adapter\Twig\StringTemplateRenderer"/>
         </service>
@@ -49,7 +55,7 @@
             <argument type="service" id="Shopware\Core\Content\Mail\Service\MailService"/>
             <argument type="service" id="Hug\MailCockpit\Service\MailContextBuilder"/>
             <argument type="service" id="Hug\MailCockpit\Service\AttachmentResolver"/>
-            <argument type="service" id="Hug\MailCockpit\Service\MediaAttachmentGuard"/>
+            <argument type="service" id="Hug\MailCockpit\Service\UploadedAttachmentStore"/>
             <argument type="service" id="Hug\MailCockpit\Service\MailReferenceWriter"/>
             <argument type="service" id="Shopware\Core\System\SystemConfig\SystemConfigService"/>
         </service>
@@ -79,6 +85,7 @@
             <argument type="service" id="Hug\MailCockpit\Service\MailArchiveGateway"/>
             <argument type="service" id="Hug\MailCockpit\Service\MailTemplateGateway"/>
             <argument type="service" id="Hug\MailCockpit\Service\MailLetterheadLoader"/>
+            <argument type="service" id="Hug\MailCockpit\Service\UploadedAttachmentStore"/>
         </service>
     </services>
 </container>
